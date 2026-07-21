@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Youth Calendar — Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F0ECE3;
+    --surface:#FFFFFF;
+    --ink:#26344A;
+    --ink-soft:#5B6B84;
+    --ink-faint:#96A2B5;
+    --line:#DFD8C8;
+    --accent:#D9A441;
+    --danger:#B5473A;
+    --radius:16px;
+    --shadow: 0 1px 2px rgba(38,52,74,0.06), 0 4px 16px rgba(38,52,74,0.06);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Work Sans', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  h1,.serif{font-family:'Fraunces', Georgia, serif; letter-spacing:-0.01em;}
+  .wrap{max-width:640px;margin:0 auto;padding:28px 20px 60px;}
+  header{margin-bottom:20px;}
+  header h1{font-size:26px;margin:0 0 4px;}
+  header p{margin:0;color:var(--ink-soft);font-size:14px;}
+  .search{
+    width:100%;
+    padding:13px 14px;
+    border-radius:12px;
+    border:1px solid var(--line);
+    background:var(--surface);
+    font-size:15px;
+    font-family:inherit;
+    margin:18px 0 6px;
+  }
+  .toolbar{display:flex;justify-content:space-between;align-items:center;margin:10px 0 18px;}
+  .toolbar .count{font-size:12px;color:var(--ink-faint);}
+  .btn-mini{
+    font-size:12px;
+    padding:7px 12px;
+    border-radius:9px;
+    border:1px solid var(--line);
+    background:var(--surface);
+    color:var(--ink);
+    cursor:pointer;
+  }
+  .btn-mini:active{transform:scale(0.96);}
+  .card{
+    background:var(--surface);
+    border-radius:var(--radius);
+    padding:16px 16px;
+    margin-bottom:10px;
+    box-shadow:var(--shadow);
+  }
+  .card .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .card .name{font-family:'Fraunces',serif;font-weight:600;font-size:17px;}
+  .card .name.unnamed{color:var(--ink-faint);font-style:italic;font-family:'Work Sans',sans-serif;font-weight:500;}
+  .card .meta{font-size:12px;color:var(--ink-soft);margin-top:3px;}
+  .code-row{
+    display:flex;align-items:center;gap:8px;
+    margin-top:12px;
+    background:var(--bg);
+    border-radius:10px;
+    padding:9px 12px;
+  }
+  .code-row .code{
+    font-family:'Fraunces',serif;
+    font-weight:700;
+    font-size:17px;
+    letter-spacing:0.08em;
+    flex:1;
+  }
+  .copy-btn{
+    font-size:12px;
+    padding:6px 11px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:var(--surface);
+    cursor:pointer;
+    color:var(--ink);
+  }
+  .copy-btn:active{transform:scale(0.95);}
+  .activities-toggle{
+    font-size:12px;font-weight:600;color:var(--ink-soft);
+    margin-top:10px;cursor:pointer;display:inline-block;
+  }
+  .activities-list{margin-top:8px;font-size:13px;color:var(--ink-soft);}
+  .activities-list div{margin-bottom:3px;}
+  .empty-state{text-align:center;padding:60px 20px;color:var(--ink-soft);}
+  .hidden{display:none !important;}
+  .error-box{
+    background:#F7E6E1;border:1px solid var(--danger);color:var(--danger);
+    border-radius:12px;padding:14px;font-size:13px;margin:16px 0;
+  }
+  .toast{
+    position:fixed;bottom:30px;left:50%;transform:translateX(-50%);
+    background:var(--ink);color:#fff;padding:10px 18px;border-radius:20px;
+    font-size:13px;box-shadow:var(--shadow);z-index:60;
+    opacity:0;transition:opacity .2s;pointer-events:none;
+  }
+  .toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Youth Calendar — Admin</h1>
+    <p>Look up sync codes for any quorum or class in the ward.</p>
+  </header>
+
+  <input type="text" class="search" id="search" placeholder="Search by class name or code…" oninput="App.filter()">
+  <div class="toolbar">
+    <span class="count" id="count"></span>
+    <button class="btn-mini" onclick="App.load()">Refresh</button>
+  </div>
+
+  <div id="results"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// Same Supabase project as Youth Calendar and the temple & family history apps.
+const SUPABASE_URL = 'https://yxxjfrpjducuqytoywwh.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl4eGpmcnBqZHVjdXF5dG95d3doIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMyNzkzOTIsImV4cCI6MjA5ODg1NTM5Mn0.xYMvy7e5pMrX3sfjP7sYL-w3_JCAC7xbvJ-IdVoEUHo';
+
+const DOW = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+function headers(){
+  return { 'apikey':SUPABASE_ANON_KEY, 'Authorization':'Bearer '+SUPABASE_ANON_KEY, 'Content-Type':'application/json' };
+}
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+const App = {
+  groups: [],
+  activitiesBySync: {},
+  async load(){
+    document.getElementById('results').innerHTML = `<div class="empty-state">Loading…</div>`;
+    try{
+      const [settingsRes, activitiesRes] = await Promise.all([
+        fetch(`${SUPABASE_URL}/rest/v1/youth_calendar_settings?select=*&order=class_name.asc`, { headers: headers() }),
+        fetch(`${SUPABASE_URL}/rest/v1/youth_calendar_activities?select=sync_code,date,name,is_skip&order=date.asc`, { headers: headers() })
+      ]);
+      if(!settingsRes.ok) throw new Error('Could not load settings (status '+settingsRes.status+')');
+      if(!activitiesRes.ok) throw new Error('Could not load activities (status '+activitiesRes.status+')');
+      const settings = await settingsRes.json();
+      const activities = await activitiesRes.json();
+
+      // Group activities by sync code (skip "no activity" placeholders, keep upcoming/recent names)
+      const bySync = {};
+      activities.forEach(a=>{
+        if(a.is_skip || !a.name) return;
+        if(!bySync[a.sync_code]) bySync[a.sync_code] = [];
+        bySync[a.sync_code].push(a);
+      });
+      this.activitiesBySync = bySync;
+
+      // Merge: every settings row, plus any sync codes seen only in activities
+      const knownCodes = new Set(settings.map(s=>s.sync_code));
+      const extra = Object.keys(bySync).filter(code=>!knownCodes.has(code)).map(code=>({
+        sync_code: code, class_name:'', weekday:null, updated_at:null
+      }));
+      this.groups = settings.concat(extra);
+      this.groups.sort((a,b)=>{
+        const an = a.class_name || '\uffff', bn = b.class_name || '\uffff';
+        return an.localeCompare(bn);
+      });
+      this.render(this.groups);
+    }catch(err){
+      document.getElementById('results').innerHTML = `<div class="error-box">Couldn't load data: ${escapeHtml(err.message)}. Check your connection and try Refresh.</div>`;
+    }
+  },
+  filter(){
+    const q = document.getElementById('search').value.trim().toLowerCase();
+    if(!q){ this.render(this.groups); return; }
+    const filtered = this.groups.filter(g=>
+      (g.class_name||'').toLowerCase().includes(q) || g.sync_code.toLowerCase().includes(q)
+    );
+    this.render(filtered);
+  },
+  render(list){
+    document.getElementById('count').textContent = list.length + (list.length===1 ? ' group' : ' groups');
+    const el = document.getElementById('results');
+    if(list.length===0){
+      el.innerHTML = `<div class="empty-state">No groups found.</div>`;
+      return;
+    }
+    el.innerHTML = list.map((g,i)=>{
+      const acts = this.activitiesBySync[g.sync_code] || [];
+      const upcoming = acts.slice(-3).reverse();
+      const name = g.class_name && g.class_name.trim()
+        ? `<span class="name">${escapeHtml(g.class_name)}</span>`
+        : `<span class="name unnamed">Unnamed group</span>`;
+      const meta = [
+        g.weekday!=null ? DOW[g.weekday] + ' activities' : null,
+        acts.length ? acts.length + ' logged activit' + (acts.length===1?'y':'ies') : 'No activities logged yet',
+        g.updated_at ? 'Settings updated ' + new Date(g.updated_at).toLocaleDateString() : null
+      ].filter(Boolean).join(' · ');
+      return `
+        <div class="card">
+          <div class="top">
+            ${name}
+          </div>
+          <div class="meta">${meta}</div>
+          <div class="code-row">
+            <div class="code">${escapeHtml(g.sync_code)}</div>
+            <button class="copy-btn" onclick="App.copy('${g.sync_code}')">Copy</button>
+          </div>
+          ${upcoming.length ? `
+            <div class="activities-toggle" onclick="App.toggleActivities(${i})">Recent activities ▾</div>
+            <div class="activities-list hidden" id="acts-${i}">
+              ${upcoming.map(a=>`<div>${a.date} — ${escapeHtml(a.name)}</div>`).join('')}
+            </div>` : ''}
+        </div>`;
+    }).join('');
+  },
+  toggleActivities(i){
+    const el = document.getElementById('acts-'+i);
+    if(el) el.classList.toggle('hidden');
+  },
+  copy(code){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(()=>showToast('Copied '+code)).catch(()=>showToast('Copy failed'));
+    } else {
+      showToast('Copy not supported on this browser');
+    }
+  }
+};
+
+App.load();
+</script>
+</body>
+</html>
